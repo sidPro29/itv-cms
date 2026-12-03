@@ -122,9 +122,30 @@ export default function UserManagement() {
     }
   };
 
+  const isCommunitySubActive = (sub) => {
+    if (!sub || !sub.tier || sub.tier === 'free') return false;
+    return !sub.expiryDate || new Date(sub.expiryDate) > new Date();
+  };
+
+  const formatCommunityPlanLabel = (tier) => {
+    const labels = {
+      enthusiast: 'Space Enthusiast (Community)',
+      professional: 'Space Professional (Community)',
+      entrepreneur: 'Space Entrepreneur (Community)',
+      basic: 'Space Enthusiast (Community)',
+      plus: 'Space Professional (Community)',
+      pro: 'Space Entrepreneur (Community)'
+    };
+    return labels[tier] || `Community (${tier})`;
+  };
+
   const calculateMetrics = (data) => {
+    const now = new Date();
     const total = data.length;
-    const activePlans = data.filter(u => u.activePlans && u.activePlans.length > 0).length;
+    const activePlans = data.filter(u => {
+      const hasWeb = (u.activePlans || []).some(p => !p.expiryDate || new Date(p.expiryDate) > now);
+      return hasWeb || isCommunitySubActive(u.communitySubscription);
+    }).length;
     const admins = data.filter(u => u.role === 'admin' || u.role === 'superAdmin').length;
     setMetrics({ total, activePlans, admins });
   };
@@ -164,7 +185,10 @@ export default function UserManagement() {
       email: user.email,
       mobile: user.mobile || '',
       role: user.role,
-      activePlans: [...(user.activePlans || [])]
+      activePlans: [...(user.activePlans || [])],
+      communitySubscription: user.communitySubscription
+        ? { ...user.communitySubscription }
+        : { tier: 'free', expiryDate: null, unlockedMembers: [] }
     });
     setShowEditModal(true);
   };
@@ -310,9 +334,27 @@ export default function UserManagement() {
                   <td style={{ padding: '12px' }}>{user.mobile || '-'}</td>
                   <td style={{ padding: '12px' }}><span className="badge">{user.role}</span></td>
                   <td style={{ padding: '12px' }}>
-                    {user.activePlans && user.activePlans.length > 0 ? (
-                      user.activePlans.map((p, i) => <span key={i} className="badge">{p.planName}</span>)
-                    ) : '-'}
+                    {(() => {
+                      const now = new Date();
+                      const activeWebPlans = (user.activePlans || []).filter(p => !p.expiryDate || new Date(p.expiryDate) > now);
+                      const hasComm = isCommunitySubActive(user.communitySubscription);
+                      if (activeWebPlans.length === 0 && !hasComm) return '-';
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                          {activeWebPlans.map((p, i) => (
+                            <span key={`web-${i}`} className="badge">{p.planName}</span>
+                          ))}
+                          {hasComm && (
+                            <span
+                              className="badge"
+                              style={{ background: 'rgba(0, 242, 254, 0.15)', color: '#00f2fe', border: '1px solid rgba(0, 242, 254, 0.35)' }}
+                            >
+                              {formatCommunityPlanLabel(user.communitySubscription.tier)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   {userRole === 'superAdmin' && (
                   <td style={{ padding: '12px' }}>
@@ -441,12 +483,14 @@ export default function UserManagement() {
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Active Plans</label>
+                <label style={{ display: 'block', marginBottom: '5px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Active Plans (ITV & Community)</label>
                 <div style={{ background: 'rgba(0,0,0,0.2)', padding: '15px', borderRadius: '8px' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '15px' }}>
-                    {editData.activePlans.length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No active plans.</span>}
+                    {editData.activePlans.length === 0 && !isCommunitySubActive(editData.communitySubscription) && (
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No active plans.</span>
+                    )}
                     {editData.activePlans.map((p, i) => (
-                      <span key={i} className="badge" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 10px', fontSize: '0.9rem' }}>
+                      <span key={`edit-web-${i}`} className="badge" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 10px', fontSize: '0.9rem' }}>
                         {p.planName}
                         <X size={14} style={{ cursor: 'pointer', opacity: 0.7 }} onClick={() => {
                           const newPlans = [...editData.activePlans];
@@ -455,6 +499,33 @@ export default function UserManagement() {
                         }}/>
                       </span>
                     ))}
+                    {isCommunitySubActive(editData.communitySubscription) && (
+                      <span
+                        className="badge"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '6px 10px',
+                          fontSize: '0.9rem',
+                          background: 'rgba(0, 242, 254, 0.15)',
+                          color: '#00f2fe',
+                          border: '1px solid rgba(0, 242, 254, 0.35)'
+                        }}
+                      >
+                        {formatCommunityPlanLabel(editData.communitySubscription.tier)}
+                        <X size={14} style={{ cursor: 'pointer', opacity: 0.85 }} onClick={() => {
+                          setEditData(prev => ({
+                            ...prev,
+                            communitySubscription: {
+                              tier: 'free',
+                              expiryDate: null,
+                              unlockedMembers: prev.communitySubscription?.unlockedMembers || []
+                            }
+                          }));
+                        }}/>
+                      </span>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: '10px' }}>
                     <select id="modal-plan-select" className="form-control" style={{ flex: 1 }}>
@@ -469,14 +540,33 @@ export default function UserManagement() {
                       const selectedPlanId = selectEl.value;
                       if (selectedPlanId) {
                         const planDetails = availablePlans.find(p => p._id === selectedPlanId);
-                        if (planDetails && !editData.activePlans.find(p => p.planId === planDetails._id)) {
+                        if (planDetails) {
                           const days = planDetails.billingCycle === 'Yearly' ? 365 : 30;
                           const expiryDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-                          setEditData(prev => ({
-                            ...prev,
-                            activePlans: [...prev.activePlans, { planId: planDetails._id, planName: planDetails.name, expiryDate }]
-                          }));
-                          selectEl.value = '';
+                          const isComm = planDetails.type === 'community' || (planDetails.name || '').toLowerCase().includes('space');
+                          if (isComm) {
+                            const lname = (planDetails.name || '').toLowerCase();
+                            const tier = lname.includes('entrepreneur')
+                              ? 'entrepreneur'
+                              : lname.includes('professional')
+                              ? 'professional'
+                              : 'enthusiast';
+                            setEditData(prev => ({
+                              ...prev,
+                              communitySubscription: {
+                                tier,
+                                expiryDate,
+                                unlockedMembers: prev.communitySubscription?.unlockedMembers || []
+                              }
+                            }));
+                            selectEl.value = '';
+                          } else if (!editData.activePlans.find(p => p.planId === planDetails._id)) {
+                            setEditData(prev => ({
+                              ...prev,
+                              activePlans: [...prev.activePlans, { planId: planDetails._id, planName: planDetails.name, expiryDate }]
+                            }));
+                            selectEl.value = '';
+                          }
                         }
                       }
                     }}>
