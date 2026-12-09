@@ -23,11 +23,25 @@ export default function ArticleManagement() {
     fetchArticles();
   }, []);
 
+  const handleToggleArticlePublish = async (article) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/articles/${article._id}/toggle-publish`, {
+        method: 'PUT',
+        headers: { 'x-auth-token': token }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.msg || 'Failed to update status');
+      setArticles(prev => prev.map(a => a._id === article._id ? { ...a, isPublished: data.isPublished } : a));
+    } catch (err) {
+      alert(err.message || 'Failed to toggle publish status');
+    }
+  };
+
   const fetchArticles = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/articles', {
+      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/articles?includeUnpublished=true', {
         headers: { 'x-auth-token': token }
       });
       if (!res.ok) {
@@ -297,6 +311,7 @@ export default function ArticleManagement() {
               <th style={{ padding: '12px' }}>Title</th>
               <th style={{ padding: '12px' }}>Keywords</th>
               <th style={{ padding: '12px' }}>Date</th>
+              <th style={{ padding: '12px' }}>Status</th>
               <th style={{ padding: '12px', width: '80px' }}>Preview</th>
               {userRole !== 'admin' && <th style={{ padding: '12px' }}>Actions</th>}
             </tr>
@@ -355,6 +370,30 @@ export default function ArticleManagement() {
                   </td>
                   <td style={{ padding: '12px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                     {new Date(article.createdAt).toLocaleDateString()}
+                  </td>
+                  <td style={{ padding: '12px' }}>
+                    {(() => {
+                      const pub = article.isPublished !== false;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleArticlePublish(article)}
+                          title={pub ? 'Click to Unpublish' : 'Click to Publish'}
+                          style={{
+                            padding: '5px 12px',
+                            borderRadius: '20px',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            border: pub ? '1px solid rgba(56, 239, 125, 0.45)' : '1px solid rgba(255, 170, 0, 0.45)',
+                            background: pub ? 'rgba(56, 239, 125, 0.14)' : 'rgba(255, 170, 0, 0.16)',
+                            color: pub ? '#38ef7d' : '#ffb822',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {pub ? 'Published' : 'Unpublished'}
+                        </button>
+                      );
+                    })()}
                   </td>
                   <td style={{ padding: '12px' }}>
                     <a 

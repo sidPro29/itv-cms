@@ -43,9 +43,23 @@ export default function MediaManagement() {
     fetchPlans();
   }, []);
 
+  const handleToggleAssetPublish = async (asset) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/media-assets/${asset._id}/toggle-publish`, {
+        method: 'PUT',
+        headers: { 'x-auth-token': token }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.msg || 'Failed to update status');
+      setAssets(prev => prev.map(a => a._id === asset._id ? { ...a, isPublished: data.isPublished } : a));
+    } catch (err) {
+      alert(err.message || 'Failed to toggle publish status');
+    }
+  };
+
   const fetchPlans = async () => {
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/plans', { headers: { 'x-auth-token': token } });
+      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/plans?includeUnpublished=true', { headers: { 'x-auth-token': token } });
       const data = await res.json();
       setPlans(Array.isArray(data) ? data : []);
     } catch (err) { console.error(err); }
@@ -55,7 +69,7 @@ export default function MediaManagement() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/media-assets', {
+      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/media-assets?includeUnpublished=true', {
         headers: { 'x-auth-token': token }
       });
       if (!res.ok) {
@@ -868,6 +882,7 @@ export default function MediaManagement() {
               <th style={{ padding: '12px' }}>Membership</th>
               <th style={{ padding: '12px' }}>Languages</th>
               <th style={{ padding: '12px' }}>Last Updated</th>
+              <th style={{ padding: '12px' }}>Status</th>
               <th style={{ padding: '12px', width: '80px' }}>Preview</th>
               {userRole !== 'admin' && <th style={{ padding: '12px' }}>Actions</th>}
             </tr>
@@ -933,6 +948,30 @@ export default function MediaManagement() {
                   </td>
                   <td style={{ padding: '12px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                     {asset.updatedAt ? new Date(asset.updatedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : (asset.createdAt ? new Date(asset.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A')}
+                  </td>
+                  <td style={{ padding: '12px' }}>
+                    {(() => {
+                      const pub = asset.isPublished !== false;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAssetPublish(asset)}
+                          title={pub ? 'Click to Unpublish' : 'Click to Publish'}
+                          style={{
+                            padding: '5px 12px',
+                            borderRadius: '20px',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            border: pub ? '1px solid rgba(56, 239, 125, 0.45)' : '1px solid rgba(255, 170, 0, 0.45)',
+                            background: pub ? 'rgba(56, 239, 125, 0.14)' : 'rgba(255, 170, 0, 0.16)',
+                            color: pub ? '#38ef7d' : '#ffb822',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {pub ? 'Published' : 'Unpublished'}
+                        </button>
+                      );
+                    })()}
                   </td>
                   <td style={{ padding: '12px' }}>
                     {(() => {

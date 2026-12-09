@@ -24,6 +24,20 @@ export default function PlanManagement() {
   const [formData, setFormData] = useState(initialForm);
   const [token] = useState(localStorage.getItem('token'));
 
+  const handleTogglePlanPublish = async (plan) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/plans/${plan._id}/toggle-publish`, {
+        method: 'PUT',
+        headers: { 'x-auth-token': token }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.msg || 'Failed to update plan status');
+      setPlans(prev => prev.map(p => p._id === plan._id ? { ...p, isPublished: data.isPublished } : p));
+    } catch (err) {
+      alert(err.message || 'Failed to toggle plan publish status');
+    }
+  };
+
   useEffect(() => {
     fetchPlans();
   }, []);
@@ -32,7 +46,7 @@ export default function PlanManagement() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/plans', {
+      const res = await fetch((import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api') + '/plans?includeUnpublished=true', {
         headers: { 'x-auth-token': token }
       });
       if (!res.ok) {
@@ -365,6 +379,7 @@ export default function PlanManagement() {
               <th style={{ padding: '12px' }}>Cycle</th>
               <th style={{ padding: '12px' }}>Platform / Target</th>
               <th style={{ padding: '12px' }}>Benefits</th>
+              <th style={{ padding: '12px' }}>Status</th>
               {userRole !== 'admin' && <th style={{ padding: '12px' }}>Actions</th>}
             </tr>
           </thead>
@@ -421,6 +436,30 @@ export default function PlanManagement() {
                   </td>
                   <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
                     {plan.benefits?.length || 0} features
+                  </td>
+                  <td style={{ padding: '12px' }}>
+                    {(() => {
+                      const pub = plan.isPublished !== false;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePlanPublish(plan)}
+                          title={pub ? 'Click to Unpublish Plan' : 'Click to Publish Plan'}
+                          style={{
+                            padding: '5px 12px',
+                            borderRadius: '20px',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            border: pub ? '1px solid rgba(56, 239, 125, 0.45)' : '1px solid rgba(255, 170, 0, 0.45)',
+                            background: pub ? 'rgba(56, 239, 125, 0.14)' : 'rgba(255, 170, 0, 0.16)',
+                            color: pub ? '#38ef7d' : '#ffb822',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {pub ? 'Published' : 'Unpublished'}
+                        </button>
+                      );
+                    })()}
                   </td>
                   {userRole !== 'admin' && (
                     <td style={{ padding: '12px' }}>

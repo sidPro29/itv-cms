@@ -193,6 +193,20 @@ export default function UserManagement() {
     setShowEditModal(true);
   };
 
+  const handleToggleUserPublish = async (user) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/users/${user._id}/toggle-publish`, {
+        method: 'PUT',
+        headers: { 'x-auth-token': token }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.msg || 'Failed to update status');
+      setUsers(prev => prev.map(u => u._id === user._id ? { ...u, isPublished: data.isPublished } : u));
+    } catch (err) {
+      alert(err.message || 'Failed to toggle user status');
+    }
+  };
+
   const handleSave = async (id) => {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/users/${id}`, {
@@ -286,6 +300,7 @@ export default function UserManagement() {
               <th style={{ padding: '12px' }}>Mobile</th>
               <th style={{ padding: '12px' }}>Role</th>
               <th style={{ padding: '12px' }}>Active Plans</th>
+              <th style={{ padding: '12px' }}>Status</th>
               {userRole === 'superAdmin' && <th style={{ padding: '12px' }}>Actions</th>}
             </tr>
           </thead>
@@ -353,6 +368,31 @@ export default function UserManagement() {
                             </span>
                           )}
                         </div>
+                      );
+                    })()}
+                  </td>
+                  <td style={{ padding: '12px' }}>
+                    {(() => {
+                      const enabled = user.isPublished !== false;
+                      return (
+                        <button
+                          type="button"
+                          disabled={user._id === currentUserId}
+                          onClick={() => handleToggleUserPublish(user)}
+                          title={user._id === currentUserId ? 'Cannot disable your own account' : (enabled ? 'Click to Disable & Block User' : 'Click to Enable & Publish User')}
+                          style={{
+                            padding: '5px 12px',
+                            borderRadius: '20px',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            border: enabled ? '1px solid rgba(56, 239, 125, 0.45)' : '1px solid rgba(255, 77, 77, 0.45)',
+                            background: enabled ? 'rgba(56, 239, 125, 0.14)' : 'rgba(255, 77, 77, 0.16)',
+                            color: enabled ? '#38ef7d' : '#ff6b6b',
+                            cursor: user._id === currentUserId ? 'not-allowed' : 'pointer'
+                          }}
+                        >
+                          {enabled ? 'Enabled' : 'Disabled'}
+                        </button>
                       );
                     })()}
                   </td>
