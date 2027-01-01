@@ -298,6 +298,7 @@ export default function UserManagement() {
               <th style={{ padding: '12px' }}>Username</th>
               <th style={{ padding: '12px' }}>Email</th>
               <th style={{ padding: '12px' }}>Mobile</th>
+              <th style={{ padding: '12px' }}>Created At</th>
               <th style={{ padding: '12px' }}>Role</th>
               <th style={{ padding: '12px' }}>Active Plans</th>
               <th style={{ padding: '12px' }}>Status</th>
@@ -313,6 +314,7 @@ export default function UserManagement() {
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '120px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '180px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '100px' }}></div></td>
+                  <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '120px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '60px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '80px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '40px' }}></div></td>
@@ -347,6 +349,9 @@ export default function UserManagement() {
                   <td style={{ padding: '12px' }}>{user.username}</td>
                   <td style={{ padding: '12px' }}>{user.email}</td>
                   <td style={{ padding: '12px' }}>{user.mobile || '-'}</td>
+                  <td style={{ padding: '12px', fontSize: '0.82rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                    {user.createdAt ? new Date(user.createdAt).toLocaleString() : '-'}
+                  </td>
                   <td style={{ padding: '12px' }}><span className="badge">{user.role}</span></td>
                   <td style={{ padding: '12px' }}>
                     {(() => {
