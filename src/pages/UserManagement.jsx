@@ -17,6 +17,8 @@ export default function UserManagement() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteLoading, setInviteLoading] = useState(false);
+  const [selectedUserIds, setSelectedUserIds] = useState([]);
+  const [bulkLoading, setBulkLoading] = useState(false);
   
   const handleInvite = async (e) => {
     e.preventDefault();
@@ -207,6 +209,56 @@ export default function UserManagement() {
     }
   };
 
+  const selectableUsers = users.filter((u) => u._id !== currentUserId);
+  const allSelected = selectableUsers.length > 0 && selectableUsers.every((u) => selectedUserIds.includes(u._id));
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedUserIds([]);
+    } else {
+      setSelectedUserIds(selectableUsers.map((u) => u._id));
+    }
+  };
+
+  const toggleSelectUser = (userId) => {
+    setSelectedUserIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
+  const handleBulkAction = async (action) => {
+    if (selectedUserIds.length === 0) return;
+    if (action === 'delete') {
+      const confirmed = window.confirm(`Are you sure you want to permanently delete ${selectedUserIds.length} selected user(s)? This cannot be undone.`);
+      if (!confirmed) return;
+    } else {
+      const label = action === 'enable' ? 'enable' : 'disable';
+      const confirmed = window.confirm(`Are you sure you want to ${label} ${selectedUserIds.length} selected user(s)?`);
+      if (!confirmed) return;
+    }
+
+    setBulkLoading(true);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/users/bulk-action`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-auth-token': token
+        },
+        body: JSON.stringify({ userIds: selectedUserIds, action })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.msg || `Failed to ${action} selected users`);
+      alert(data.msg || 'Bulk action completed.');
+      setSelectedUserIds([]);
+      fetchUsers();
+    } catch (err) {
+      alert(err.message || 'Bulk action failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
   const handleSave = async (id) => {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://api.interplanetary.tv/api'}/users/${id}`, {
@@ -288,11 +340,114 @@ export default function UserManagement() {
         )}
       </div>
 
+      {/* Bulk Actions Bar */}
+      {selectedUserIds.length > 0 && (
+        <div
+          className="glass"
+          style={{
+            padding: '12px 18px',
+            borderRadius: '12px',
+            marginBottom: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            border: '1px solid rgba(0, 242, 254, 0.35)'
+          }}
+        >
+          <span style={{ fontWeight: 700, color: '#00f2fe', fontSize: '0.92rem' }}>
+            {selectedUserIds.length} user(s) selected
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              disabled={bulkLoading}
+              onClick={() => handleBulkAction('enable')}
+              style={{
+                padding: '7px 14px',
+                borderRadius: '8px',
+                border: '1px solid rgba(56, 239, 125, 0.45)',
+                background: 'rgba(56, 239, 125, 0.16)',
+                color: '#38ef7d',
+                fontWeight: 700,
+                fontSize: '0.84rem',
+                cursor: 'pointer'
+              }}
+            >
+              Enable Selected
+            </button>
+            <button
+              type="button"
+              disabled={bulkLoading}
+              onClick={() => handleBulkAction('disable')}
+              style={{
+                padding: '7px 14px',
+                borderRadius: '8px',
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                background: 'rgba(251, 191, 36, 0.16)',
+                color: '#fbbf24',
+                fontWeight: 700,
+                fontSize: '0.84rem',
+                cursor: 'pointer'
+              }}
+            >
+              Disable Selected
+            </button>
+            {userRole === 'superAdmin' && (
+              <button
+                type="button"
+                disabled={bulkLoading}
+                onClick={() => handleBulkAction('delete')}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(255, 77, 77, 0.5)',
+                  background: 'rgba(255, 77, 77, 0.18)',
+                  color: '#ff6b6b',
+                  fontWeight: 700,
+                  fontSize: '0.84rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Delete Selected
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={bulkLoading}
+              onClick={() => setSelectedUserIds([])}
+              style={{
+                padding: '7px 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                background: 'transparent',
+                color: 'var(--text-secondary)',
+                fontWeight: 600,
+                fontSize: '0.84rem',
+                cursor: 'pointer'
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Users Table */}
       <div className="glass table-container" style={{ padding: '20px', borderRadius: '12px', overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
+              <th style={{ padding: '12px', width: '40px' }}>
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  title="Select all users"
+                  style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                />
+              </th>
               <th style={{ padding: '12px', width: '70px' }}>Slide</th>
               <th style={{ padding: '12px' }}>User ID</th>
               <th style={{ padding: '12px' }}>Username</th>
@@ -309,6 +464,7 @@ export default function UserManagement() {
             {loading ? (
               [...Array(5)].map((_, idx) => (
                 <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '18px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '45px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '80px' }}></div></td>
                   <td style={{ padding: '12px' }}><div className="skeleton skeleton-row" style={{ width: '120px' }}></div></td>
@@ -323,6 +479,21 @@ export default function UserManagement() {
             ) : (
               users.map((user, index) => (
                 <tr key={user._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <td style={{ padding: '12px' }}>
+                    <input
+                      type="checkbox"
+                      disabled={user._id === currentUserId}
+                      checked={selectedUserIds.includes(user._id)}
+                      onChange={() => toggleSelectUser(user._id)}
+                      title={user._id === currentUserId ? 'Cannot bulk-modify your own account' : 'Select user'}
+                      style={{
+                        width: '16px',
+                        height: '16px',
+                        cursor: user._id === currentUserId ? 'not-allowed' : 'pointer',
+                        opacity: user._id === currentUserId ? 0.35 : 1
+                      }}
+                    />
+                  </td>
                   <td style={{ padding: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <button 
